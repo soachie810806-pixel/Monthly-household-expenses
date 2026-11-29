@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>家庭電費分攤與輪值產生器</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: "Inter", "Noto Sans TC", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F4F6F8;
+      color: #0F172A;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only-card {
+        border: 2px solid #000000 !important;
+        box-shadow: none !important;
+        background: #FFFFFF !important;
+      }
+    }
+    body.print-preview-mode {
+      background: #FFFFFF;
+    }
+    body.print-preview-mode .hide-in-print-preview {
+      display: none !important;
+    }
+    body.print-preview-mode .print-target {
+      border: 2px solid #000000 !important;
+      box-shadow: none !important;
+      color: #000000 !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-full bg-slate-900 text-white text-sm font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 whitespace-nowrap">
+    已複製到剪貼簿
+  </div>
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">家庭電費分攤與輪值產生器</h1>
+        <p class="text-xs text-slate-500 mt-0.5">1F / 2F 電費公式自動拆算 · 4 區打掃輪值 · 一鍵產生 LINE 通知</p>
+      </div>
+      <button id="togglePrintModeBtn" type="button" class="shrink-0 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition-colors">
+        大字列印檢視
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-3xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- Print Mode Banner (only shown in print-preview-mode) -->
+    <div id="printModeBanner" class="hidden bg-slate-900 text-white rounded-xl p-3.5 flex items-center justify-between gap-3 no-print">
+      <span class="text-sm font-medium">目前為高對比大字體檢視（適合截圖或黑白列印）</span>
+      <div class="flex items-center gap-2">
+        <button id="triggerPrintBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 text-xs font-bold">列印 / 存 PDF</button>
+        <button id="exitPrintModeBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-500 text-white text-xs font-medium">返回編輯</button>
+      </div>
+    </div>
+
+    <!-- Section 1: Inputs -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm hide-in-print-preview no-print">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-bold text-slate-900">1. 輸入本期帳單與月份</h2>
+        <button id="fillSampleBtn" type="button" class="text-xs font-medium text-blue-600 hover:text-blue-700 px-2.5 py-1 rounded-md bg-blue-50">
+          代入範例數字
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div>
+          <label for="billingMonth" class="block text-xs font-semibold text-slate-600 mb-1.5">結算月份</label>
+          <input id="billingMonth" type="month" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white">
+        </div>
+        <div>
+          <label for="bill1F" class="block text-xs font-semibold text-slate-600 mb-1.5">1F 電費總額（元）</label>
+          <input id="bill1F" type="number" inputmode="numeric" min="0" step="1" placeholder="例如 3500" value="3500" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base font-semibold tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+        </div>
+        <div>
+          <label for="bill2F" class="block text-xs font-semibold text-slate-600 mb-1.5">2F 電費總額（元）</label>
+          <input id="bill2F" type="number" inputmode="numeric" min="0" step="1" placeholder="例如 2500" value="2500" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base font-semibold tabular-nums text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+        </div>
+      </div>
+
+      <!-- Adjustable Split Settings -->
+      <div class="mt-4 pt-4 border-t border-slate-100 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-slate-700">1F 廚房電費（1F 總額 ÷ 5）分攤對象：</span>
+          <span id="kitchenCountBadge" class="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">目前 4 戶均分</span>
+        </div>
+        <div id="kitchenUsersWrap" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button type="button" data-user="shaoqi" class="kitchen-user-btn px-3 py-2 rounded-xl border text-xs font-semibold transition-colors bg-blue-600 text-white border-blue-600">✓ 邵琦（含嫂嫂）</button>
+          <button type="button" data-user="jiayu" class="kitchen-user-btn px-3 py-2 rounded-xl border text-xs font-semibold transition-colors bg-blue-600 text-white border-blue-600">✓ 家瑜</button>
+          <button type="button" data-user="weiqi" class="kitchen-user-btn px-3 py-2 rounded-xl border text-xs font-semibold transition-colors bg-blue-600 text-white border-blue-600">✓ 瑋琦</button>
+          <button type="button" data-user="shaojun" class="kitchen-user-btn px-3 py-2 rounded-xl border text-xs font-semibold transition-colors bg-blue-600 text-white border-blue-600">✓ 邵軍</button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <span class="text-xs font-semibold text-slate-700">2F 扣除樓下冷氣（2F ÷ 2.5）後的剩餘電費：</span>
+          <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
+            <button id="mode2FWeiqiBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm">瑋琦全額負擔</button>
+            <button id="mode2FSplitBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600">瑋琦、邵軍均分</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Calculation Summary (Also Printable) -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm print-target print-only-card">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4 pb-3 border-b border-slate-200">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">
+            <span id="summaryMonthTitle">2026 年 12 月</span> 電費分攤明細
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">合計帳單：<span id="totalBillDisplay" class="font-semibold text-slate-700 tabular-nums">$6,000</span> 元（1F <span id="display1F" class="tabular-nums">$3,500</span> ＋ 2F <span id="display2F" class="tabular-nums">$2,500</span>）</p>
+        </div>
+        <span id="balanceCheckTag" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">加總驗算相符</span>
+      </div>
+
+      <!-- Member Totals Grid -->
+      <div id="memberCardsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Formula Breakdown Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs text-slate-500">
+              <th class="py-2 pr-3 font-semibold">分攤項目</th>
+              <th class="py-2 pr-3 font-semibold">計算公式</th>
+              <th class="py-2 text-right font-semibold">金額</th>
+            </tr>
+          </thead>
+          <tbody id="formulaTableBody" class="divide-y divide-slate-100 text-slate-700">
+            <!-- Rendered by JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 3: Cleaning Rotation -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm print-target print-only-card">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">
+            <span id="rotationMonthTitle">2026 年 12 月</span> 公共區域打掃輪值表
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">4 個單位每月輪替負責 4 個區域</p>
+        </div>
+        <div class="flex items-center gap-1.5 hide-in-print-preview no-print">
+          <button id="rotatePrevBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-100">輪值退一格</button>
+          <button id="rotateNextBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-100">輪值進一格</button>
+        </div>
+      </div>
+
+      <div id="rotationGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- Section 4: LINE Message Generator -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm hide-in-print-preview no-print">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 class="text-base font-bold text-slate-900">3. 一鍵複製 LINE 通知文案</h2>
+        <div class="flex items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
+            <input id="includeRotationCheck" type="checkbox" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+            包含打掃輪值
+          </label>
+          <button id="copyLineBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors">
+            複製 LINE 文案
+          </button>
+        </div>
+      </div>
+      <textarea id="lineMessageBox" rows="10" readonly class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-800 font-mono leading-relaxed focus:outline-none"></textarea>
+    </section>
+
+    <!-- Section 5: Local History -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm hide-in-print-preview no-print">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">4. 本機電費歷史紀錄</h2>
+          <p class="text-xs text-slate-500 mt-0.5">資料僅儲存在這支手機的瀏覽器中，不上傳任何雲端</p>
+        </div>
+        <button id="saveHistoryBtn" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors">
+          儲存本期紀錄
+        </button>
+      </div>
+      <div id="historyList" class="space-y-2">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'household_bill_rotation_v1';
+
+      const AREAS = ['廚房', '浴室', '垃圾區', '空地'];
+      const UNITS = [
+        { id: 'shaoqi', name: '邵琦 / 嫂嫂', short: '邵琦' },
+        { id: 'jiayu', name: '家瑜', short: '家瑜' },
+        { id: 'weiqi', name: '瑋琦', short: '瑋琦' },
+        { id: 'shaojun', name: '邵軍', short: '邵軍' }
+      ];
+
+      // Default state
+      const now = new Date();
+      const defaultMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+      let state = {
+        month: defaultMonth,
+        bill1F: 3500,
+        bill2F: 2500,
+        kitchenUsers: ['shaoqi', 'jiayu', 'weiqi', 'shaojun'],
+        mode2F: 'weiqi_only', // 'weiqi_only' | 'split_2f'
+        rotationOffset: 0,
+        baseYearMonth: defaultMonth,
+        includeRotationInLine: true,
+        history: []
+      };
+
+      // Load saved state safely
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              if (Array.isArray(parsed.kitchenUsers) && parsed.kitchenUsers.length > 0) {
+                state.kitchenUsers = parsed.kitchenUsers;
+              }
+              if (parsed.mode2F === 'weiqi_only' || parsed.mode2F === 'split_2f') {
+                state.mode2F = parsed.mode2F;
+              }
+              if (typeof parsed.rotationOffset === 'number') {
+                state.rotationOffset = parsed.rotationOffset;
+              }
+              if (typeof parsed.baseYearMonth === 'string') {
+                state.baseYearMonth = parsed.baseYearMonth;
+              }
+              if (Array.isArray(parsed.history)) {
+                state.history = parsed.history;
+              }
+            }
+          }
+        } catch (e) {
+          // Ignore storage access errors in restricted environments
+        }
+      }
+
+      function persistState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            kitchenUsers: state.kitchenUsers,
+            mode2F: state.mode2F,
+            rotationOffset: state.rotationOffset,
+            baseYearMonth: state.baseYearMonth,
+            history: state.history
+          }));
+        } catch (e) {
+          // Ignore storage access errors
+        }
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.classList.remove('opacity-0');
+        toast.classList.add('opacity-100');
+        clearTimeout(toast._timer);
+        toast._timer = setTimeout(() => {
+          toast.classList.remove('opacity-100');
+          toast.classList.add('opacity-0');
+        }, 2200);
+      }
+
+      function formatMonthLabel(ym) {
+        if (!ym || !ym.includes('-')) return ym || '';
+        const [y, m] = ym.split('-');
+        return `${y} 年 ${parseInt(m, 10)} 月`;
+      }
+
+      function monthDiff(ymA, ymB) {
+        const [yA, mA] = ymA.split('-').map(Number);
+        const [yB, mB] = ymB.split('-').map(Number);
+        return (yB - yA) * 12 + (mB - mA);
+      }
+
+      function formatCurrency(num) {
+        return Math.round(num).toLocaleString('zh-TW');
+      }
+
+      function calculateBills() {
+        const b1 = Math.max(0, Number(state.bill1F) || 0);
+        const b2 = Math.max(0, Number(state.bill2F) || 0);
+        const kCount = Math.max(1, state.kitchenUsers.length);
+
+        const kitchenPool = b1 / 5;
+        const kitchenPerUser = kitchenPool / kCount;
+        const remain1F = b1 - kitchenPool;
+        const remain1FPerShare = remain1F / 3; // 邵琦(含嫂嫂)=2份, 家瑜=1份
+
+        const ac2F = b2 / 2.5; // 邵琦負擔樓下冷氣
+        const remain2F = b2 - ac2F;
+
+        const totals = {
+          shaoqi: 0,
+          jiayu: 0,
+          weiqi: 0,
+          shaojun: 0
+        };
+
+        // Add kitchen share
+        state.kitchenUsers.forEach(uid => {
+          if (totals[uid] !== undefined) {
+            totals[uid] += kitchenPerUser;
+          }
+        });
+
+        // Add 1F remaining
+        totals.shaoqi += remain1FPerShare * 2;
+        totals.jiayu += remain1FPerShare * 1;
+
+        // Add 2F
+        totals.shaoqi += ac2F;
+        if (state.mode2F === 'weiqi_only') {
+          totals.weiqi += remain2F;
+        } else {
+          totals.weiqi += remain2F / 2;
+          totals.shaojun += remain2F / 2;
+        }
+
+        // Round each person's total to nearest integer
+        const rounded = {
+          shaoqi: Math.round(totals.shaoqi),
+          jiayu: Math.round(totals.jiayu),
+          weiqi: Math.round(totals.weiqi),
+          shaojun: Math.round(totals.shaojun)
+        };
+
+        const rawSum = b1 + b2;
+        const roundedSum = rounded.shaoqi + rounded.jiayu + rounded.weiqi + rounded.shaojun;
+        const diff = Math.round(rawSum) - roundedSum;
+
+        return {
+          b1, b2, rawSum,
+          kCount,
+          kitchenPool,
+          kitchenPerUser,
+          remain1F,
+          remain1FPerShare,
+          ac2F,
+          remain2F,
+          totals,
+          rounded,
+          roundedSum,
+          diff
+        };
+      }
+
+      function getRotationAssignments() {
+        const diff = monthDiff(state.baseYearMonth, state.month);
+        const shift = (((diff + state.rotationOffset) % 4) + 4) % 4;
+        return AREAS.map((area, idx) => {
+          const unit = UNITS[(idx + shift) % 4];
+          return { area, unit };
+        });
+      }
+
+      function render() {
+        const calc = calculateBills();
+        const rotations = getRotationAssignments();
+        const monthLabel = formatMonthLabel(state.month);
+
+        // Sync inputs
+        document.getElementById('billingMonth').value = state.month;
+        document.getElementById('includeRotationCheck').checked = state.includeRotationInLine;
+
+        // Kitchen buttons
+        document.getElementById('kitchenCountBadge').textContent = `目前 ${calc.kCount} 戶均分`;
+        document.querySelectorAll('.kitchen-user-btn').forEach(btn => {
+          const uid = btn.dataset.user;
+          const active = state.kitchenUsers.includes(uid);
+          const labelBase = uid === 'shaoqi' ? '邵琦（含嫂嫂）' : UNITS.find(u => u.id === uid).name;
+          btn.textContent = (active ? '✓ ' : '') + labelBase;
+          if (active) {
+            btn.className = 'kitchen-user-btn px-3 py-2 rounded-xl border text-xs font-semibold transition-colors bg-blue-600 text-white border-blue-600';
+          } else {
+            btn.className = 'kitchen-user-btn px-3 py-2 rounded-xl border text-xs font-medium transition-colors bg-white text-slate-500 border-slate-300 hover:bg-slate-50';
+          }
+        });
+
+        // 2F mode buttons
+        const mWeiqi = document.getElementById('mode2FWeiqiBtn');
+        const mSplit = document.getElementById('mode2FSplitBtn');
+        if (state.mode2F === 'weiqi_only') {
+          mWeiqi.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm';
+          mSplit.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600';
+        } else {
+          mWeiqi.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600';
+          mSplit.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm';
+        }
+
+        // Summary header
+        document.getElementById('summaryMonthTitle').textContent = monthLabel;
+        document.getElementById('rotationMonthTitle').textContent = monthLabel;
+        document.getElementById('totalBillDisplay').textContent = '$' + formatCurrency(calc.rawSum);
+        document.getElementById('display1F').textContent = '$' + formatCurrency(calc.b1);
+        document.getElementById('display2F').textContent = '$' + formatCurrency(calc.b2);
+
+        const balanceTag = document.getElementById('balanceCheckTag');
+        if (calc.diff === 0) {
+          balanceTag.textContent = '加總驗算相符';
+          balanceTag.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700';
+        } else {
+          balanceTag.textContent = `四捨五入尾差 ${calc.diff > 0 ? '+' : ''}${calc.diff} 元`;
+          balanceTag.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700';
+        }
+
+        // Member Cards
+        const cardsHtml = UNITS.map(u => {
+          const val = calc.rounded[u.id];
+          const subParts = [];
+          if (state.kitchenUsers.includes(u.id)) {
+            subParts.push(`廚房 $${formatCurrency(calc.kitchenPerUser)}`);
+          }
+          if (u.id === 'shaoqi') {
+            subParts.push(`1F 2份 $${formatCurrency(calc.remain1FPerShare * 2)}`);
+            subParts.push(`樓下冷氣 $${formatCurrency(calc.ac2F)}`);
+          } else if (u.id === 'jiayu') {
+            subParts.push(`1F 1份 $${formatCurrency(calc.remain1FPerShare)}`);
+          } else if (u.id === 'weiqi') {
+            subParts.push(`2F 剩餘 $${formatCurrency(state.mode2F === 'weiqi_only' ? calc.remain2F : calc.remain2F / 2)}`);
+          } else if (u.id === 'shaojun' && state.mode2F === 'split_2f') {
+            subParts.push(`2F 剩餘 $${formatCurrency(calc.remain2F / 2)}`);
+          }
+
+          return `
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 print-target">
+              <div class="text-xs font-semibold text-slate-600">${u.name}</div>
+              <div class="text-2xl font-bold text-slate-900 tabular-nums mt-1">$${val.toLocaleString('zh-TW')}</div>
+              <div class="text-[11px] text-slate-500 mt-1.5 leading-snug">${subParts.join(' ＋ ') || '無分攤項目'}</div>
+            </div>
+          `;
+        }).join('');
+        document.getElementById('memberCardsGrid').innerHTML = cardsHtml;
+
+        // Formula Breakdown Table
+        const rows = [
+          {
+            item: '1F 廚房電費',
+            formula: `1F 總額 (${formatCurrency(calc.b1)}) ÷ 5 ÷ ${calc.kCount} 戶`,
+            amount: `每人 $${formatCurrency(calc.kitchenPerUser)}（共 $${formatCurrency(calc.kitchenPool)}）`
+          },
+          {
+            item: '1F 剩餘電費',
+            formula: `(${formatCurrency(calc.b1)} − ${formatCurrency(calc.kitchenPool)}) ÷ 3 份`,
+            amount: `邵琦2份 $${formatCurrency(calc.remain1FPerShare * 2)} / 家瑜1份 $${formatCurrency(calc.remain1FPerShare)}`
+          },
+          {
+            item: '2F 樓下冷氣（邵琦）',
+            formula: `2F 總額 (${formatCurrency(calc.b2)}) ÷ 2.5`,
+            amount: `$${formatCurrency(calc.ac2F)}`
+          },
+          {
+            item: state.mode2F === 'weiqi_only' ? '2F 剩餘電費（瑋琦）' : '2F 剩餘電費（瑋琦、邵軍均分）',
+            formula: `${formatCurrency(calc.b2)} − ${formatCurrency(calc.ac2F)}`,
+            amount: state.mode2F === 'weiqi_only'
+              ? `$${formatCurrency(calc.remain2F)}`
+              : `每人 $${formatCurrency(calc.remain2F / 2)}（共 $${formatCurrency(calc.remain2F)}）`
+          }
+        ];
+
+        document.getElementById('formulaTableBody').innerHTML = rows.map(r => `
+          <tr>
+            <td class="py-2.5 pr-3 font-semibold text-slate-900">${r.item}</td>
+            <td class="py-2.5 pr-3 text-xs text-slate-500">${r.formula}</td>
+            <td class="py-2.5 text-right font-semibold tabular-nums text-slate-900">${r.amount}</td>
+          </tr>
+        `).join('');
+
+        // Rotation Grid
+        document.getElementById('rotationGrid').innerHTML = rotations.map(r => `
+          <div class="rounded-xl border border-slate-200 p-3.5 bg-white print-target">
+            <div class="text-xs font-semibold text-slate-500">${r.area}</div>
+            <div class="text-lg font-bold text-slate-900 mt-1">${r.unit.name}</div>
+          </div>
+        `).join('');
+
+        // LINE Message
+        const lines = [
+          `【${monthLabel} 家庭電費明細】`,
+          `1F 帳單：$${formatCurrency(calc.b1)} 元`,
+          `2F 帳單：$${formatCurrency(calc.b2)} 元`,
+          `合計：$${formatCurrency(calc.rawSum)} 元`,
+          ``,
+          `💰 各戶應繳金額：`,
+          `・邵琦（含嫂嫂）：$${calc.rounded.shaoqi.toLocaleString('zh-TW')} 元`,
+          `・家瑜：$${calc.rounded.jiayu.toLocaleString('zh-TW')} 元`,
+          `・瑋琦：$${calc.rounded.weiqi.toLocaleString('zh-TW')} 元`,
+          `・邵軍：$${calc.rounded.shaojun.toLocaleString('zh-TW')} 元`
+        ];
+
+        if (state.includeRotationInLine) {
+          lines.push(``);
+          lines.push(`🧹 ${monthLabel} 公共區域打掃輪值：`);
+          rotations.forEach(r => {
+            lines.push(`・${r.area}：${r.unit.name}`);
+          });
+        }
+
+        document.getElementById('lineMessageBox').value = lines.join('\n');
+
+        // Render History
+        renderHistory();
+      }
+
+      function renderHistory() {
+        const container = document.getElementById('historyList');
+        if (!state.history || state.history.length === 0) {
+          container.innerHTML = '<p class="text-xs text-slate-400 py-2">尚無儲存紀錄，算完本期電費後可點右上角「儲存本期紀錄」。</p>';
+          return;
+        }
+        container.innerHTML = state.history.map((item, idx) => `
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 px-3.5 py-2.5 bg-slate-50/50">
+            <div>
+              <div class="text-sm font-bold text-slate-900">${formatMonthLabel(item.month)} <span class="text-xs font-normal text-slate-500 ml-1">總額 $${formatCurrency(item.bill1F + item.bill2F)}</span></div>
+              <div class="text-xs text-slate-600 mt-0.5 tabular-nums">邵琦 $${item.rounded.shaoqi} · 家瑜 $${item.rounded.jiayu} · 瑋琦 $${item.rounded.weiqi} · 邵軍 $${item.rounded.shaojun}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" data-load-idx="${idx}" class="load-history-btn px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100">載入</button>
+              <button type="button" data-del-idx="${idx}" class="del-history-btn px-2.5 py-1 rounded-lg border border-red-200 bg-white text-xs font-medium text-red-600 hover:bg-red-50">刪除</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Event Listeners
+      document.getElementById('billingMonth').addEventListener('change', (e) => {
+        if (e.target.value) {
+          state.month = e.target.value;
+          render();
+        }
+      });
+
+      document.getElementById('bill1F').addEventListener('input', (e) => {
+        state.bill1F = e.target.value === '' ? 0 : Math.max(0, Number(e.target.value));
+        render();
+      });
+
+      document.getElementById('bill2F').addEventListener('input', (e) => {
+        state.bill2F = e.target.value === '' ? 0 : Math.max(0, Number(e.target.value));
+        render();
+      });
+
+      document.getElementById('fillSampleBtn').addEventListener('click', () => {
+        state.bill1F = 4200;
+        state.bill2F = 3000;
+        document.getElementById('bill1F').value = 4200;
+        document.getElementById('bill2F').value = 3000;
+        render();
+        showToast('已代入範例金額');
+      });
+
+      document.getElementById('kitchenUsersWrap').addEventListener('click', (e) => {
+        const btn = e.target.closest('.kitchen-user-btn');
+        if (!btn) return;
+        const uid = btn.dataset.user;
+        const exists = state.kitchenUsers.includes(uid);
+        if (exists && state.kitchenUsers.length <= 1) {
+          showToast('廚房至少需保留 1 位分攤人');
+          return;
+        }
+        state.kitchenUsers = exists
+          ? state.kitchenUsers.filter(id => id !== uid)
+          : [...state.kitchenUsers, uid];
+        persistState();
+        render();
+      });
+
+      document.getElementById('mode2FWeiqiBtn').addEventListener('click', () => {
+        state.mode2F = 'weiqi_only';
+        persistState();
+        render();
+      });
+
+      document.getElementById('mode2FSplitBtn').addEventListener('click', () => {
+        state.mode2F = 'split_2f';
+        persistState();
+        render();
+      });
+
+      document.getElementById('rotatePrevBtn').addEventListener('click', () => {
+        state.rotationOffset = (state.rotationOffset + 3) % 4;
+        persistState();
+        render();
+      });
+
+      document.getElementById('rotateNextBtn').addEventListener('click', () => {
+        state.rotationOffset = (state.rotationOffset + 1) % 4;
+        persistState();
+        render();
+      });
+
+      document.getElementById('includeRotationCheck').addEventListener('change', (e) => {
+        state.includeRotationInLine = e.target.checked;
+        render();
+      });
+
+      document.getElementById('copyLineBtn').addEventListener('click', async () => {
+        const box = document.getElementById('lineMessageBox');
+        const text = box.value;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            box.select();
+            document.execCommand('copy');
+          }
+          showToast('已複製 LINE 通知文案');
+        } catch (err) {
+          box.select();
+          document.execCommand('copy');
+          showToast('已複製 LINE 通知文案');
+        }
+      });
+
+      document.getElementById('saveHistoryBtn').addEventListener('click', () => {
+        const calc = calculateBills();
+        const entry = {
+          month: state.month,
+          bill1F: calc.b1,
+          bill2F: calc.b2,
+          rounded: calc.rounded,
+          savedAt: new Date().toISOString()
+        };
+        // Replace same month if exists, else prepend
+        state.history = [entry, ...state.history.filter(h => h.month !== state.month)].slice(0, 12);
+        persistState();
+        renderHistory();
+        showToast(`已儲存 ${formatMonthLabel(state.month)} 紀錄`);
+      });
+
+      document.getElementById('historyList').addEventListener('click', (e) => {
+        const loadBtn = e.target.closest('.load-history-btn');
+        if (loadBtn) {
+          const idx = Number(loadBtn.dataset.loadIdx);
+          const item = state.history[idx];
+          if (item) {
+            state.month = item.month;
+            state.bill1F = item.bill1F;
+            state.bill2F = item.bill2F;
+            document.getElementById('bill1F').value = item.bill1F;
+            document.getElementById('bill2F').value = item.bill2F;
+            render();
+            showToast(`已載入 ${formatMonthLabel(item.month)} 紀錄`);
+          }
+          return;
+        }
+        const delBtn = e.target.closest('.del-history-btn');
+        if (delBtn) {
+          const idx = Number(delBtn.dataset.delIdx);
+          state.history.splice(idx, 1);
+          persistState();
+          renderHistory();
+          showToast('已刪除該筆紀錄');
+        }
+      });
+
+      function setPrintMode(enabled) {
+        const banner = document.getElementById('printModeBanner');
+        if (enabled) {
+          document.body.classList.add('print-preview-mode');
+          banner.classList.remove('hidden');
+        } else {
+          document.body.classList.remove('print-preview-mode');
+          banner.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('togglePrintModeBtn').addEventListener('click', () => {
+        setPrintMode(!document.body.classList.contains('print-preview-mode'));
+      });
+      document.getElementById('exitPrintModeBtn').addEventListener('click', () => setPrintMode(false));
+      document.getElementById('triggerPrintBtn').addEventListener('click', () => window.print());
+
+      loadState();
+      render();
+    })();
+  </script>
+</body>
+</html>
